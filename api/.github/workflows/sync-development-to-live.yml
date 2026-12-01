@@ -1,0 +1,52 @@
+name: Sync development site to live repository
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development repository
+        uses: actions/checkout@v4
+        with:
+          path: development
+
+      - name: Checkout live repository
+        uses: actions/checkout@v4
+        with:
+          repository: Uusame70/osamacosmatic
+          ref: main
+          token: ${{ secrets.LIVE_REPO_TOKEN }}
+          path: live
+
+      - name: Copy development files to live repository
+        run: |
+          rsync -av --delete \
+            --exclude='.git/' \
+            --exclude='node_modules/' \
+            --exclude='.wrangler/' \
+            --exclude='.vercel/' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='_mayar_backups/' \
+            development/ live/
+
+      - name: Commit and push live repository
+        working-directory: live
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to publish."
+            exit 0
+          fi
+          git commit -m "Deploy: sync from usame-kozmetik"
+          git push origin main
